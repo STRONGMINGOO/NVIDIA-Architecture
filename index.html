@@ -133,7 +133,7 @@ form.addEventListener('submit',async event=>{
   const username=form.querySelector('#user'), password=form.querySelector('#pass');
   const credentials=new TextEncoder().encode(JSON.stringify([username.value,password.value]));
   try{
-    const response=await fetch('./report.bin');
+    const response=await fetch('./report.bin?v=8746cd18d0bdddfa');
     if(!response.ok)throw Error('download');
     const bytes=new Uint8Array(await response.arrayBuffer());
     const material=await crypto.subtle.importKey('raw',credentials,'PBKDF2',false,['deriveKey']);
