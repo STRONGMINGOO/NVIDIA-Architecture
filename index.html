@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>NVIDIA Architecture</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0b0b0b;color:#eee;font-family:system-ui,"Malgun Gothic",sans-serif}main{min-height:100svh;display:grid;place-items:center;padding:24px}section{width:min(100%,365px);border-top:3px solid #76b900;padding-top:25px}h1{font-size:clamp(27px,6vw,34px);letter-spacing:-.04em;margin:0}p{color:#bbb;margin:9px 0 29px}label{display:block;font-size:14px;margin:18px 0 7px}input,button{font:inherit;width:100%;border-radius:5px;padding:12px 14px}input{color:#fff;border:1px solid #656565;background:#181818}input:focus-visible,button:focus-visible{outline:3px solid #a8d75b;outline-offset:3px}button{margin-top:23px;background:#b3df72;color:#12180c;font-weight:700;border:0;cursor:pointer}button:disabled{opacity:.7}#status{min-height:1.5em;margin:12px 0 0;color:#ffc9ae;font-size:14px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+</style></head><body><main><section><h1>NVIDIA Architecture</h1><p>로그인하면 발표자료가 열립니다.</p><form><label for="user">아이디</label><input id="user" autocomplete="username" required autocapitalize="none" spellcheck="false"><label for="pass">비밀번호</label><input id="pass" type="password" autocomplete="current-password" required><button>로그인</button><p id="status" role="status" aria-live="polite"></p></form></section></main>
+<script>
+const form=document.querySelector('form'), button=form.querySelector('button'), statusText=document.querySelector('#status');
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  button.disabled=true;
+  statusText.textContent='발표자료를 여는 중입니다.';
+  const username=form.querySelector('#user'), password=form.querySelector('#pass');
+  const credentials=new TextEncoder().encode(JSON.stringify([username.value,password.value]));
+  try{
+    const response=await fetch('./report.bin');
+    if(!response.ok)throw Error('download');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const material=await crypto.subtle.importKey('raw',credentials,'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes.slice(0,16),iterations:1000000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+    let decoded;
+    try{
+      decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(16,28)},key,bytes.subarray(28));
+    }catch{
+      statusText.textContent='아이디 또는 비밀번호를 확인해 주세요.';
+      password.select();password.focus();return;
+    }
+    const stream=new Blob([decoded]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const html=await new Response(stream).arrayBuffer();
+    const frame=document.createElement('iframe');
+    frame.title='NVIDIA 랙 아키텍처 발표자료';
+    frame.src=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    form.reset();document.querySelector('main').replaceWith(frame);frame.focus();
+  }catch{
+    statusText.textContent='발표자료를 열 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
+    button.disabled=false;button.focus();
+  }finally{credentials.fill(0);button.disabled=false;}
+});
+</script></body></html>
